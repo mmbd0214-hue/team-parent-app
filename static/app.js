@@ -105,20 +105,20 @@ async function loadApp(){
   await loadContentSeen();
   updateManagementVisibility();
 
-  if(me.needs_binding||!state.players.length){
+  if(!state.parent?.is_admin && (me.needs_binding||!state.players.length)){
     $("bindingHello").textContent=`${state.parent.display_name}，登入成功`;
     showOnly("binding");
     return;
   }
 
-  state.playerId=state.playerId||state.players[0].id;
+  state.playerId=state.players.find(p=>p.id===state.playerId)?.id??state.players[0]?.id??null;
   $("hello").textContent=`${state.parent.display_name}，你好`;
   $("parentName").textContent=state.parent.display_name;
   $("childrenCount").textContent=`${state.players.length} 位`;
   $("playerSelect").innerHTML=state.players.map(p=>`<option value="${p.id}">${p.name}</option>`).join("");
-  $("playerSelect").value=state.playerId;
+  $("playerSelect").value=state.playerId??"";
+  $("playerSelect").disabled=!state.players.length;
   $("playerSelect").onchange=async e=>{state.playerId=Number(e.target.value);await refresh()};
-  state.events=await api(`/api/events?player_id=${state.playerId}`);
   showOnly("app");
   await refresh();
 
@@ -127,7 +127,12 @@ async function loadApp(){
 
   const eventId=Number(new URLSearchParams(location.search).get("event"));
   if(eventId&&state.events.find(x=>Number(x.id)===eventId)){
-    setTimeout(()=>openEvent(eventId),250);
+    setTimeout(()=>{
+      const ev=state.events.find(x=>Number(x.id)===eventId);
+      if(!ev || ev.survey_enabled===false)return;
+      if(canReplyToEvent(ev))openEvent(eventId);
+      else if(state.parent?.is_admin)openAttendanceList(eventId);
+    },250);
   }
 }
 
@@ -527,7 +532,24 @@ if(refreshAnnouncementsBtn){
   };
 }
 
-async function refresh(){state.events=await api(`/api/events?player_id=${state.playerId}`);const p=state.players.find(x=>x.id===state.playerId);$("playerName").textContent=(p.number!==null && p.number!==undefined && String(p.number).trim()!=="" ? `#${p.number} ` : "")+p.name;$("playerTeam").textContent=p.team;const a=await api(`/api/players/${state.playerId}/attendance`);state.attendance=Object.fromEntries(a.map(x=>[x.event_id,x]));state.payments=await api(`/api/players/${state.playerId}/payments`);renderEvents();renderPayments(state.payments);await checkNewEvents();await checkNewPayments()}
+function eventListUrl(){
+  const q=new URLSearchParams();
+  if(state.playerId!=null)q.set("player_id",String(state.playerId));
+  if(state.parent?.is_admin)q.set("all_events","true");
+  return "/api/events?"+q.toString();
+}
+function canReplyToEvent(ev){
+  if(state.playerId==null || ev.survey_enabled===false)return false;
+  return state.parent?.is_admin ? ev.selected_player_invited===true : ev.selected_player_invited!==false;
+}
+async function refresh(){state.events=await api(eventListUrl());const p=state.players.find(x=>x.id===state.playerId);if(p){$("playerName").textContent=(p.number!==null && p.number!==undefined && String(p.number).trim()!=="" ? `#${p.number} ` : "")+p.name;$("playerTeam").textContent=p.team;const a=await api(`/api/players/${state.playerId}/attendance`);state.attendance=Object.fromEntries(a.map(x=>[x.event_id,x]));state.payments=await api(`/api/players/${state.playerId}/payments`);}else{
+  $("playerName").textContent="管理員";
+  $("playerTeam").textContent="尚未綁定球員";
+  state.attendance={};state.payments=[];
+}
+const heading=$("homeEventsHeading");
+if(heading)heading.textContent=state.parent?.is_admin?"全隊近期活動":"近期活動";
+renderEvents();renderPayments(state.payments);await checkNewEvents();await checkNewPayments()}
 function renderEvents(){
   $("events").innerHTML=state.events.map(ev=>{
     const a=state.attendance[ev.id];
@@ -543,8 +565,9 @@ function renderEvents(){
     const meet=ev.meet_time_tbd?"未定":(ev.meet_time||"未定");
     const matches=(ev.matches||[]).map((m,i)=>`<div class="matchLine"><strong>第${i+1}場</strong>　${m.game_time_tbd?"未定":(m.game_time||"未定")}　🆚 ${m.opponent||"未定"}</div>`).join("");
     const noticeOnly=ev.survey_enabled===false;
-    const statusHtml=noticeOnly?"":`<span class="status ${a?'paid':'unpaid'}">${ans}</span>`;
-    const actions=noticeOnly?"":`<div class="eventActionRow"><button onclick="openEvent(${ev.id})">${a?"修改登記":"立即回覆"}</button><button class="secondaryBtn" onclick="openAttendanceList(${ev.id})">查看出席名單</button></div>`;
+    const canReply=canReplyToEvent(ev);
+    const statusHtml=noticeOnly?"":canReply?`<span class="status ${a?'paid':'unpaid'}">${ans}</span>`:'<span class="muted">目前球員未受邀</span>';
+    const actions=noticeOnly?"":`<div class="eventActionRow">${canReply?`<button onclick="openEvent(${ev.id})">${a?"修改登記":"立即回覆"}</button>`:""}<button class="secondaryBtn" onclick="openAttendanceList(${ev.id})">查看出席名單</button></div>`;
     return `<div class="card eventCard"><div class="top"><div><div>${ev.event_date}</div><h4>${ev.title}</h4></div>${statusHtml}</div><div class="meta">📍 ${ev.location}</div><div class="meta">🕗 集合：${meet}</div>${matches?`<div class="matchList">${matches}</div>`:""}${actions}</div>`
   }).join("")||`<div class="card muted">目前沒有活動</div>`
 }
@@ -722,6 +745,10 @@ let editingEventPlayerId=0,editingEventVersion=0;
 window.openEvent=id=>{
   const ev=state.events.find(x=>Number(x.id)===Number(id));
   if(!ev)return;
+  if(!canReplyToEvent(ev)){
+    if(state.parent?.is_admin && ev.survey_enabled!==false)openAttendanceList(id);
+    return;
+  }
 
   currentEventType=ev.event_type||"practice";
   const a=state.attendance[id];

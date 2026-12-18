@@ -811,28 +811,39 @@ def parent_admin_session(authorization: str | None = Header(default=None)):
     return {"ok": True, "token": authorization[7:]}
 
 @app.get("/api/events")
-def parent_events(player_id: int | None = Query(default=None), authorization: str | None = Header(default=None)):
+def parent_events(player_id: int | None = Query(default=None), authorization: str | None = Header(default=None),
+                  all_events: bool = Query(default=False)):
     p = current_parent(authorization)
+    # Only a currently authorized administrator may request the broader list.
+    if all_events and not p.get("is_admin"):
+        raise HTTPException(403, "無管理員權限")
     if player_id is not None:
         require_linked_player(db, p["id"], player_id)
     with db() as conn:
         with conn.cursor() as cur:
             cur.execute("""
-                SELECT e.id,e.title,e.event_date,e.location,e.meal_price,
+                SELECT EXISTS(
+                    SELECT 1 FROM event_players ep_selected
+                    JOIN parent_players pp_selected ON pp_selected.player_id=ep_selected.player_id
+                    JOIN players pl_selected ON pl_selected.id=ep_selected.player_id
+                    WHERE ep_selected.event_id=e.id AND ep_selected.player_id=%s
+                      AND pp_selected.parent_id=%s AND pl_selected.active=TRUE
+                ) AS selected_player_invited,
+                e.id,e.title,e.event_date,e.location,e.meal_price,
                        e.status,e.event_type,e.survey_enabled,e.response_deadline,e.meet_time,e.meet_time_tbd
                 FROM events e
-                WHERE e.id IN (
+                WHERE (%s OR (e.id IN (
                     SELECT ep.event_id
                     FROM event_players ep
                     JOIN parent_players pp ON pp.player_id=ep.player_id
                     WHERE pp.parent_id=%s
                 )
-                  AND e.event_date >= %s
                   AND (%s::bigint IS NULL OR EXISTS(SELECT 1 FROM event_players ep2
                       JOIN parent_players pp2 ON pp2.player_id=ep2.player_id JOIN players p2 ON p2.id=pp2.player_id
-                      WHERE ep2.event_id=e.id AND ep2.player_id=%s AND pp2.parent_id=%s AND p2.active=TRUE))
+                      WHERE ep2.event_id=e.id AND ep2.player_id=%s AND pp2.parent_id=%s AND p2.active=TRUE))))
+                  AND e.event_date >= %s
                 ORDER BY e.event_date,e.id
-            """, (p["id"], taipei_today(), player_id, player_id, p["id"]))
+            """, (player_id, p["id"], all_events, p["id"], player_id, player_id, p["id"], taipei_today()))
             rows = cur.fetchall()
             result=[]
             for row in rows:
@@ -853,15 +864,21 @@ def parent_event_attendance_summary(event_id: int, authorization: str | None = H
     with db() as conn:
         with conn.cursor() as cur:
             # Parents may only view the roster for an event that includes one of their linked players.
-            cur.execute("""
-                SELECT 1
-                FROM event_players ep
-                JOIN parent_players pp ON pp.player_id=ep.player_id
-                WHERE ep.event_id=%s AND pp.parent_id=%s
-                LIMIT 1
-            """, (event_id, p["id"]))
-            if not cur.fetchone():
-                raise HTTPException(403, "無權查看此活動名單")
+            if not p.get("is_admin"):
+                cur.execute("""
+                    SELECT 1
+                    FROM event_players ep
+                    JOIN parent_players pp ON pp.player_id=ep.player_id
+                    WHERE ep.event_id=%s AND pp.parent_id=%s
+                    LIMIT 1
+                """, (event_id, p["id"]))
+                if not cur.fetchone():
+                    raise HTTPException(403, "無權查看此活動名單")
+
+            else:
+                cur.execute("SELECT 1 FROM events WHERE id=%s", (event_id,))
+                if not cur.fetchone():
+                    raise HTTPException(404, "找不到活動")
 
             cur.execute("""
                 SELECT p.id,p.name,p.team,p.number,
