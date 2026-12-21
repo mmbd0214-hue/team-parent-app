@@ -882,7 +882,7 @@ def parent_event_attendance_summary(event_id: int, authorization: str | None = H
 
             cur.execute("""
                 SELECT p.id,p.name,p.team,p.number,
-                       a.attendance_status,a.practice_duration,a.attendance_note,a.leave_reason
+                       a.updated_at,a.attendance_status,a.practice_duration,a.attendance_note,a.leave_reason
                 FROM event_players ep
                 JOIN players p ON p.id=ep.player_id
                 LEFT JOIN attendance a
@@ -1653,7 +1653,7 @@ def admin_event_detail(event_id: int, authorization: str | None = Header(default
             if not event: raise HTTPException(404,"找不到活動")
             event["meet_time"]=normalize_time_value(event.get("meet_time"))
             cur.execute("""
-                SELECT p.id,p.name,p.team,p.number,a.attendance_status,a.leave_reason,
+                SELECT p.id,p.name,p.team,p.number,a.updated_at,a.attendance_status,a.leave_reason,
                        a.practice_duration,a.attendance_note,COALESCE(a.version,0) version,
                        COALESCE(a.player_meals,0) player_meals,COALESCE(a.parent_meals,0) parent_meals
                 FROM event_players ep JOIN players p ON p.id=ep.player_id

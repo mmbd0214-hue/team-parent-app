@@ -568,7 +568,7 @@ function renderEvents(){
     const canReply=canReplyToEvent(ev);
     const statusHtml=noticeOnly?"":canReply?`<span class="status ${a?'paid':'unpaid'}">${ans}</span>`:'<span class="muted">目前球員未受邀</span>';
     const actions=noticeOnly?"":`<div class="eventActionRow">${canReply?`<button onclick="openEvent(${ev.id})">${a?"修改登記":"立即回覆"}</button>`:""}<button class="secondaryBtn" onclick="openAttendanceList(${ev.id})">查看出席名單</button></div>`;
-    return `<div class="card eventCard"><div class="top"><div><div>${ev.event_date}</div><h4>${ev.title}</h4></div>${statusHtml}</div><div class="meta">📍 ${ev.location}</div><div class="meta">🕗 集合：${meet}</div>${matches?`<div class="matchList">${matches}</div>`:""}${actions}</div>`
+    return `<div class="card eventCard"><div class="top"><div><div>${ev.event_date}</div><h4>${ev.title}</h4></div>${statusHtml}</div><div class="meta">📍 ${ev.location}</div><div class="meta">🕗 集合：${meet}</div>${matches?`<div class="matchList">${matches}</div>`:""}${!noticeOnly&&a?.attendance_status&&ev.selected_player_invited!==false?`<div class="meta">最後回覆：${escapeHtml(attendanceReplyTime(a))}</div>`:""}${actions}</div>`
   }).join("")||`<div class="card muted">目前沒有活動</div>`
 }
 function paymentStatusText(p){
@@ -671,6 +671,21 @@ $("paymentTransferForm").onsubmit=async e=>{
 function escapeHtml(value){
   return String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[ch]));
 }
+
+function attendanceReplyTime(row){
+  if(!row?.attendance_status)return "";
+  const raw=row.updated_at;
+  // PostgreSQL TIMESTAMPTZ must include a zone; never guess a local time.
+  if(typeof raw!=="string" || !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw))return "時間未記錄";
+  const date=new Date(raw);
+  if(!Number.isFinite(date.getTime()))return "時間未記錄";
+  const parts=Object.fromEntries(new Intl.DateTimeFormat("en-GB",{
+    timeZone:"Asia/Taipei",year:"numeric",month:"2-digit",day:"2-digit",
+    hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"
+  }).formatToParts(date).map(p=>[p.type,p.value]));
+  return `${parts.year}/${parts.month}/${parts.day} ${parts.hour}:${parts.minute}:${parts.second}`;
+}
+
 function attendancePlayerLabel(p){
   const no=String(p.number??"").trim();
   return `${no?`#${escapeHtml(no)} `:""}${escapeHtml(p.name)}${p.team?` <span class="attendanceTeam">${escapeHtml(p.team)}</span>`:""}`;
@@ -728,7 +743,7 @@ window.openAttendanceList=async id=>{
       const parentMeals=attending.reduce((n,p)=>n+Number(p.parent_meals||0),0);
       return `<div class="card">🍱 ${g.label} 訂餐：<strong>${playerMeals+parentMeals}</strong> 份（球員 ${playerMeals}／家長 ${parentMeals}）</div>`;
     }).join(""):"";
-    $("attendanceListContent").innerHTML=mealHeader+groups.map(g=>`<section class="attendanceGroup ${g.key}"><div class="attendanceGroupTitle"><strong>${g.title}</strong><span>${g.rows.length} 人</span></div>${g.rows.length?`<div class="attendancePlayerList">${g.rows.map(p=>`<div class="attendancePlayer"><div class="attendancePlayerMain"><span>${attendancePlayerLabel(p)}</span>${p.attendance_status==="attend"&&String(p.attendance_note||"").trim()?`<div class="attendancePublicNote">📝 備註：${escapeHtml(p.attendance_note)}</div>`:p.attendance_status==="leave"&&String(p.leave_reason||"").trim()?`<div class="attendancePublicNote">📝 請假原因：${escapeHtml(p.leave_reason)}</div>`:""}</div><small>${escapeHtml(attendanceStatusText(p))}</small>${showMeals&&p.attendance_status==="attend"?`<div class="attendancePublicNote">🍱 ${Number(p.player_meals||0)+Number(p.parent_meals||0)===0?"不訂餐":`球員 ${Number(p.player_meals||0)} 份／家長 ${Number(p.parent_meals||0)} 份`}</div>`:""}</div>`).join("")}</div>`:'<div class="muted attendanceEmpty">目前沒有</div>'}</section>`).join("");
+    $("attendanceListContent").innerHTML=mealHeader+groups.map(g=>`<section class="attendanceGroup ${g.key}"><div class="attendanceGroupTitle"><strong>${g.title}</strong><span>${g.rows.length} 人</span></div>${g.rows.length?`<div class="attendancePlayerList">${g.rows.map(p=>`<div class="attendancePlayer"><div class="attendancePlayerMain"><span>${attendancePlayerLabel(p)}</span>${p.attendance_status?`<div class="attendancePublicNote">最後回覆：${escapeHtml(attendanceReplyTime(p))}</div>`:""}${p.attendance_status==="attend"&&String(p.attendance_note||"").trim()?`<div class="attendancePublicNote">📝 備註：${escapeHtml(p.attendance_note)}</div>`:p.attendance_status==="leave"&&String(p.leave_reason||"").trim()?`<div class="attendancePublicNote">📝 請假原因：${escapeHtml(p.leave_reason)}</div>`:""}</div><small>${escapeHtml(attendanceStatusText(p))}</small>${showMeals&&p.attendance_status==="attend"?`<div class="attendancePublicNote">🍱 ${Number(p.player_meals||0)+Number(p.parent_meals||0)===0?"不訂餐":`球員 ${Number(p.player_meals||0)} 份／家長 ${Number(p.parent_meals||0)} 份`}</div>`:""}</div>`).join("")}</div>`:'<div class="muted attendanceEmpty">目前沒有</div>'}</section>`).join("");
   }catch(e){
     $("attendanceListContent").innerHTML=`<div class="card muted">${escapeHtml(e.message)}</div>`;
   }
