@@ -568,7 +568,7 @@ function renderEvents(){
     const canReply=canReplyToEvent(ev);
     const statusHtml=noticeOnly?"":canReply?`<span class="status ${a?'paid':'unpaid'}">${ans}</span>`:'<span class="muted">目前球員未受邀</span>';
     const actions=noticeOnly?"":`<div class="eventActionRow">${canReply?`<button onclick="openEvent(${ev.id})">${a?"修改登記":"立即回覆"}</button>`:""}<button class="secondaryBtn" onclick="openAttendanceList(${ev.id})">查看出席名單</button></div>`;
-    return `<div class="card eventCard"><div class="top"><div><div>${ev.event_date}</div><h4>${ev.title}</h4></div>${statusHtml}</div><div class="meta">📍 ${ev.location}</div><div class="meta">🕗 集合：${meet}</div>${matches?`<div class="matchList">${matches}</div>`:""}${!noticeOnly&&a?.attendance_status&&ev.selected_player_invited!==false?`<div class="meta">登記時間：${escapeHtml(attendanceReplyTime(a))}</div>`:""}${actions}</div>`
+    return `<div class="card eventCard"><div class="top"><div><div>${ev.event_date}</div><h4>${ev.title}</h4></div>${statusHtml}</div><div class="meta">📍 ${ev.location}</div><div class="meta">🕗 集合：${meet}</div>${matches?`<div class="matchList">${matches}</div>`:""}${actions}</div>`
   }).join("")||`<div class="card muted">目前沒有活動</div>`
 }
 function paymentStatusText(p){
