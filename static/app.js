@@ -731,7 +731,7 @@ window.openAttendanceList=async id=>{
     };
 
     groups.forEach(g=>{
-      if(g.key!=="pending"){
+      if(ev.event_type==="game" && g.key!=="pending"){
         g.rows.sort((a,b)=>{
           const ta=replyTimeKey(a);
           const tb=replyTimeKey(b);
