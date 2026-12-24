@@ -724,6 +724,22 @@ window.openAttendanceList=async id=>{
       {key:"maybe",title:"未確定",rows:rows.filter(x=>x.attendance_status==="maybe")},
       {key:"pending",title:"尚未回覆",rows:rows.filter(x=>!x.attendance_status)}
     ];
+    
+    const replyTimeKey=p=>{
+      const t=Date.parse(p.updated_at||"");
+      return Number.isFinite(t)?t:Infinity;
+    };
+
+    groups.forEach(g=>{
+      if(g.key!=="pending"){
+        g.rows.sort((a,b)=>{
+          const ta=replyTimeKey(a);
+          const tb=replyTimeKey(b);
+          return ta===tb?0:ta<tb?-1:1;
+        });
+      }
+    });
+
     const showMeals=!!ev.meal_enabled;
     // 只統計本活動的出席球員，依少棒／青少棒分開顯示，不顯示跨組總數。
     const mealGroups=[
