@@ -1882,6 +1882,52 @@ def update_payment_status(payment_id: int, status: str = Query(...), expected_ve
                      json.dumps({"old_status": old["status"], "new_status": status, "reason": reason.strip()}, ensure_ascii=False)))
     return result
 
+
+class PaymentGroupDeleteIn(BaseModel):
+    title: str
+    amount: int = Field(ge=0)
+    due_date: str
+    note: str
+    expected_versions: dict[int, int] = Field(min_length=1)
+    reason: str = Field(default="", max_length=2000)
+
+
+@app.post("/api/admin/payments/delete-group")
+def delete_payment_group(body: PaymentGroupDeleteIn, authorization: str | None = Header(default=None)):
+    actor = require_admin(authorization)
+    if any(i < 1 or v < 1 for i, v in body.expected_versions.items()):
+        raise HTTPException(422, "繳費資料格式錯誤")
+    reason = body.reason.strip()
+    with db() as conn, conn.cursor() as cur:
+        # Match the existing UI grouping, and lock all matched rows before comparing versions.
+        cur.execute("""
+            SELECT id,player_id,status,version
+            FROM payments
+            WHERE COALESCE(title,'')=%s AND amount=%s
+              AND COALESCE(due_date::text,'')=%s AND COALESCE(note,'')=%s
+            ORDER BY id FOR UPDATE
+        """, (body.title, body.amount, body.due_date, body.note))
+        rows = cur.fetchall()
+        actual = {r["id"]: r["version"] for r in rows}
+        if actual != body.expected_versions:
+            raise HTTPException(409, "繳費名單或狀態已更新，請重新載入後再確認")
+        if any(r["status"] == "paid" for r in rows) and not reason:
+            raise HTTPException(422, "刪除已繳資料須填寫原因")
+        for r in rows:
+            cur.execute("""INSERT INTO audit_logs(parent_id,action,resource_id,details)
+                VALUES(%s,'payment_deleted',%s,%s::jsonb)""",
+                (actor["parent_id"], str(r["id"]), json.dumps({
+                    "status": r["status"], "reason": reason, "group_delete": True,
+                    "player_id": r["player_id"], "title": body.title, "amount": body.amount,
+                    "due_date": body.due_date, "note": body.note
+                }, ensure_ascii=False)))
+        # Delete only the exact, checked snapshot. A concurrent new charge is not deleted.
+        cur.execute("DELETE FROM payments WHERE id = ANY(%s)", (list(actual),))
+        if cur.rowcount != len(rows):
+            raise HTTPException(409, "繳費資料已更新，請重新載入")
+    return {"ok": True, "deleted_count": len(rows)}
+
+
 @app.delete("/api/admin/payments/{payment_id}")
 def delete_payment(
     payment_id: int,

@@ -259,11 +259,57 @@ $("notifyPendingBtn").onclick=async()=>{await loadTargets("unanswered");if(!conf
 function paymentGroupKey(p){return JSON.stringify([p.title||"",Number(p.amount)||0,p.due_date||"",p.note||""])}
 function paymentStatusText(s){return s==="paid"?"已繳":s==="pending"?"待確認":"未繳"}
 function paymentMethodText(m){return m==="cash"?"現場繳交":m==="transfer"?"轉帳匯款":"-"}
+
+let deletingPaymentGroup=false;
+function paymentGroupById(id){
+  const p=cache.payments.find(x=>String(x.id)===String(id));
+  return p?cache.payments.filter(x=>paymentGroupKey(x)===paymentGroupKey(p)):[];
+}
+window.openPaymentGroupById=id=>{
+  const rows=paymentGroupById(id);
+  if(rows.length)openPaymentGroup(paymentGroupKey(rows[0]));
+};
+window.exportPaymentGroupById=id=>{
+  const rows=paymentGroupById(id);
+  if(rows.length)return exportPaymentsExcel(rows[0]);
+};
+window.deletePaymentGroup=async id=>{
+  if(deletingPaymentGroup)return;
+  const rows=paymentGroupById(id);
+  if(!rows.length)return toast("找不到繳費項目，請重新載入");
+  const p=rows[0], paid=rows.filter(x=>x.status==="paid").length,
+    pending=rows.filter(x=>x.status==="pending").length;
+  if(rows.some(x=>!Number.isSafeInteger(Number(x.id))||!Number.isInteger(Number(x.version))||Number(x.version)<1))
+    return toast("繳費資料缺少版本，請重新載入");
+  if(!confirm(`確定整筆刪除「${p.title}」？\n每人金額：${fmtMoney(p.amount)}\n期限：${p.due_date||"未設定"}\n備註：${p.note||"無"}\n共 ${rows.length} 筆（已繳 ${paid}、待確認 ${pending}、未繳 ${rows.length-paid-pending}）。\n包含所有上述繳費紀錄，刪除後無法復原。`))return;
+  let reason="";
+  if(paid){
+    const value=prompt("此項目包含已繳紀錄，請輸入刪除原因（取消即不刪除）：");
+    if(value===null)return;
+    reason=value.trim();
+    if(!reason)return toast("須填寫刪除原因");
+    if(reason.length>2000)return toast("刪除原因過長");
+  }
+  deletingPaymentGroup=true;
+  try{
+    const r=await api("/api/admin/payments/delete-group",{method:"POST",body:JSON.stringify({
+      title:p.title||"",amount:Number(p.amount),due_date:p.due_date||"",note:p.note||"",
+      expected_versions:Object.fromEntries(rows.map(x=>[String(x.id),Number(x.version)])),reason
+    })});
+    const dialog=$("paymentDetailDialog");
+    if(dialog?.open)dialog.close();
+    toast(`已整筆刪除：${r.deleted_count} 筆`);
+    try{await Promise.all([loadPayments(),loadDashboard()])}
+    catch(e){toast("刪除成功，請重新整理畫面")}
+  }catch(e){toast(e.message)}
+  finally{deletingPaymentGroup=false}
+};
+
 async function loadPayments(){
  cache.payments=await api("/api/admin/payments");const groups=new Map();
  cache.payments.forEach(p=>{const k=paymentGroupKey(p);if(!groups.has(k))groups.set(k,{key:k,title:p.title,amount:p.amount,due_date:p.due_date,note:p.note||"",rows:[]});groups.get(k).rows.push(p)});
  const gs=[...groups.values()];
- $("paymentTable").innerHTML=gs.length?`<div class="tableWrap"><table><thead><tr><th>繳費項目</th><th>金額</th><th>期限</th><th>人數</th><th>已繳</th><th>待確認</th><th>未繳</th><th>操作</th></tr></thead><tbody>${gs.map(g=>{const a=g.rows.filter(x=>x.status==="paid").length,b=g.rows.filter(x=>x.status==="pending").length,c=g.rows.filter(x=>x.status==="unpaid").length;return `<tr><td><strong>${escapeHtml(g.title)}</strong>${g.note?`<div class="muted">${escapeHtml(g.note)}</div>`:""}</td><td>${fmtMoney(g.amount)}</td><td>${g.due_date||"-"}</td><td>${g.rows.length}</td><td><span class="tag green">${a}</span></td><td><span class="tag amber">${b}</span></td><td><span class="tag red">${c}</span></td><td><div class="rowActions"><button onclick='openPaymentGroup(${JSON.stringify(g.key)})'>查看個人細項</button><button class="ghost" onclick='exportPaymentGroupByKey(${JSON.stringify(g.key)})'>⬇️ 匯出 Excel</button></div></td></tr>`}).join("")}</tbody></table></div>`:`<div class="card">目前沒有繳費項目</div>`;
+ $("paymentTable").innerHTML=gs.length?`<div class="tableWrap"><table><thead><tr><th>繳費項目</th><th>金額</th><th>期限</th><th>人數</th><th>已繳</th><th>待確認</th><th>未繳</th><th>操作</th></tr></thead><tbody>${gs.map(g=>{const a=g.rows.filter(x=>x.status==="paid").length,b=g.rows.filter(x=>x.status==="pending").length,c=g.rows.filter(x=>x.status==="unpaid").length;return `<tr><td><strong>${escapeHtml(g.title)}</strong>${g.note?`<div class="muted">${escapeHtml(g.note)}</div>`:""}</td><td>${fmtMoney(g.amount)}</td><td>${g.due_date||"-"}</td><td>${g.rows.length}</td><td><span class="tag green">${a}</span></td><td><span class="tag amber">${b}</span></td><td><span class="tag red">${c}</span></td><td><div class="rowActions"><button onclick="openPaymentGroupById(${Number(g.rows[0].id)})">查看個人細項</button><button class="ghost" onclick="exportPaymentGroupById(${Number(g.rows[0].id)})">⬇️ 匯出 Excel</button><button type="button" class="ghost" style="color:#b91c1c" onclick="deletePaymentGroup(${Number(g.rows[0].id)})">整筆刪除</button></div></td></tr>`}).join("")}</tbody></table></div>`:`<div class="card">目前沒有繳費項目</div>`;
 }
 window.openPaymentGroup=key=>{const rows=cache.payments.filter(p=>paymentGroupKey(p)===key);if(!rows.length)return;const p=rows[0],a=rows.filter(x=>x.status==="paid").length,b=rows.filter(x=>x.status==="pending").length,c=rows.filter(x=>x.status==="unpaid").length;
  $("paymentDetailTitle").textContent=p.title;$("paymentDetailSummary").innerHTML=[["金額",fmtMoney(p.amount)],["期限",p.due_date||"-"],["已繳",a],["待確認",b],["未繳",c]].map(x=>`<div class="stat"><div class="l">${x[0]}</div><div class="k">${x[1]}</div></div>`).join("");
