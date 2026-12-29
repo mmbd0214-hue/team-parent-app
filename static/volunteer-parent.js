@@ -8,6 +8,44 @@ function dutyYearDefault(){
 }
 function dutyPlayerLabel(p){return [p.number,p.name,p.team].filter(x=>x!==null&&x!==undefined&&x!=="").join(" ")}
 function dutyPaused(p,date){return !!(p.pause_start&&p.pause_start<=date&&date<=p.pause_end)}
+function dutyParentCell(s,d){
+  if(!s)return '<td class="vd-roster-cell vd-no-slot"><span aria-label="未建立時段">—</span></td>';
+  const players=d.players.filter(p=>dutyGroupTeams[s.group_name]?.includes(p.team)&&!dutyPaused(p,s.duty_date));
+  const canSignup=!s.assignment_id&&!s.pending_legacy&&s.status==="open"&&s.duty_date>=d.today&&players.length>0;
+  const sid=Number(s.id);
+  let state="available",label="未安排",name="",actions="";
+  if(s.status==="cancelled"){state="cancelled";label="停練／取消";}
+  else if(s.pending_legacy){state="waiting";label="待核對";}
+  else if(s.assignment_id){
+    state=s.assignment_status==="completed"?"complete":s.assignment_status==="absent"?"absent":s.mine?"mine":"assigned";
+    label=s.assignment_status==="completed"?"已完成":s.assignment_status==="absent"?"缺席":"已排定";
+    name=`<strong class="vd-roster-name">${escapeHtml([s.player_number,s.player_name].filter(x=>x!==null&&x!==undefined&&x!=="").join(" "))}</strong><span class="vd-roster-team">${escapeHtml(s.player_team||"")}</span>`;
+  }else if(s.status==="closed"||s.duty_date<d.today){state="closed";label="停止登記";}
+  if(canSignup){
+    label="可登記";
+    actions=`<select aria-label="登記球員" id="dutyParentPlayer_${sid}" ${players.length===1?'hidden':''}>${players.map(p=>`<option value="${Number(p.id)}">${escapeHtml(dutyPlayerLabel(p))}</option>`).join("")}</select><button class="vd-roster-btn" type="button" data-vd-parent="signup" data-id="${sid}">登記</button>`;
+  }else if(s.can_cancel){
+    actions=`<button class="vd-roster-btn vd-roster-cancel" type="button" data-vd-parent="cancel" data-id="${sid}">取消登記</button>`;
+  }else if(s.mine&&s.assignment_status==="scheduled"&&s.status!=="cancelled"){
+    actions='<small class="vd-roster-note">換班請聯絡管理員</small>';
+  }
+  return `<td class="vd-roster-cell vd-cell-${state}${s.mine?' vd-cell-mine':''}">${name}<span class="vd-roster-badge vd-badge-${state}">${label}</span>${s.mine?'<span class="vd-my-marker">我的輪值</span>':''}${s.note?`<div class="vd-roster-note">${escapeHtml(s.note)}</div>`:""}${actions}</td>`;
+}
+function renderDutyParent(d){
+  $("dutyParentStats").innerHTML=d.stats.map(p=>`<div class="card vd-parent-stat"><strong>${escapeHtml(dutyPlayerLabel(p))}</strong><div class="vd-parent-counts"><span><b>${p.completed}</b>已完成</span><span><b>${p.scheduled}</b>已排定</span><span><b>${p.absent}</b>缺席</span></div>${p.pause_start?`<div class="vd-pause-notice">暫停輪值　${escapeHtml(p.pause_start)} ～ ${escapeHtml(p.pause_end)}</div>`:""}</div>`).join("")||'<div class="card">沒有已綁定的球員</div>';
+  const months=new Map();
+  for(const s of [...d.slots].sort((a,b)=>a.duty_date.localeCompare(b.duty_date))){
+    const month=s.duty_date.slice(0,7);
+    if(!months.has(month))months.set(month,new Map());
+    const dates=months.get(month);
+    if(!dates.has(s.duty_date))dates.set(s.duty_date,new Map());
+    dates.get(s.duty_date).set(s.group_name,s);
+  }
+  $("dutyParentList").innerHTML=[...months].map(([month,dates])=>`<section class="card vd-roster-month"><h3>${Number(month.slice(5))} 月輪值表</h3><table class="vd-roster-table"><colgroup><col class="vd-date-col"><col><col></colgroup><thead><tr><th scope="col">日期</th><th scope="col">少棒</th><th scope="col">青少棒</th></tr></thead><tbody>${[...dates].map(([day,groups])=>{
+    const weekday="日一二三四五六"[new Date(day+"T00:00:00Z").getUTCDay()];
+    return `<tr><th scope="row" class="vd-roster-date"><strong>${Number(day.slice(5,7))}/${Number(day.slice(8,10))}</strong><small>週${weekday}</small></th>${dutyParentCell(groups.get("少棒"),d)}${dutyParentCell(groups.get("青少棒"),d)}</tr>`;
+  }).join("")}</tbody></table></section>`).join("")||'<div class="card muted">此年度尚無可查看的輪值時段</div>';
+}
 async function loadVolunteerDutyParent(){
   const seq=++parentDutyLoad, year=$("dutyParentYear").value;
   parentDutyData=null;
@@ -18,14 +56,7 @@ async function loadVolunteerDutyParent(){
     const d=await api("/api/volunteer-duty?year="+encodeURIComponent(year));
     if(seq!==parentDutyLoad)return;
     parentDutyData=d;
-    $("dutyParentStats").innerHTML=d.stats.map(p=>`<div class="card vd-stat"><strong>${escapeHtml(dutyPlayerLabel(p))}</strong><div class="vd-counts"><span>已完成 <b>${p.completed}</b></span><span>已排定 <b>${p.scheduled}</b></span><span>缺席 <b>${p.absent}</b></span></div>${p.pause_start?`<div class="meta">暫停輪值：${escapeHtml(p.pause_start)} ～ ${escapeHtml(p.pause_end)}</div>`:""}</div>`).join("")||'<div class="card">沒有已綁定的球員</div>';
-    area.innerHTML=d.slots.map(s=>{
-      const players=d.players.filter(p=>dutyGroupTeams[s.group_name]?.includes(p.team)&&!dutyPaused(p,s.duty_date));
-      const canSignup=!s.assignment_id&&!s.pending_legacy&&s.status==="open"&&s.duty_date>=d.today&&players.length;
-      const name=s.assignment_id?escapeHtml(dutyPlayerLabel({number:s.player_number,name:s.player_name,team:s.player_team})):s.pending_legacy?"待管理員核對舊排班":"尚未安排";
-      const sid=Number(s.id);
-      return `<div class="card vd-slot"><div class="top"><strong>${escapeHtml(s.duty_date)}｜${escapeHtml(s.group_name)}</strong><span class="vd-state">${s.status==="cancelled"?"已取消":s.mine?"我的輪值":s.assignment_id?"已安排":s.status==="closed"?"停止登記":"可登記"}</span></div><div>${name}</div>${s.assignment_id?`<div class="meta">${dutyStatusText[s.assignment_status]||""}</div>`:""}${s.note?`<div class="meta">${escapeHtml(s.note)}</div>`:""}${canSignup?`<label>選擇球員<select id="dutyParentPlayer_${sid}">${players.map(p=>`<option value="${Number(p.id)}">${escapeHtml(dutyPlayerLabel(p))}</option>`).join("")}</select></label><button type="button" data-vd-parent="signup" data-id="${sid}">登記義工</button>`:s.can_cancel?`<button type="button" class="secondary" data-vd-parent="cancel" data-id="${sid}">取消自行登記</button>`:s.mine&&s.assignment_status==="scheduled"?'<div class="meta">如需換班，請事先協調並聯絡管理員。</div>':""}</div>`;
-    }).join("")||'<div class="card muted">此年度尚無可查看的輪值時段</div>';
+    renderDutyParent(d);
   }catch(e){if(seq===parentDutyLoad)area.textContent=e.message;}
 }
 $("dutyParentYear").value=String(dutyYearDefault());

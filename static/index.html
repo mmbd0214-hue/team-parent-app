@@ -39,7 +39,7 @@
     }
   </style>
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
-<link rel="stylesheet" href="/static/volunteer-duty.css?v=1">
+<link rel="stylesheet" href="/static/volunteer-duty.css?v=2">
 </head>
 <body>
 <div id="loading" class="screen center">
@@ -98,7 +98,7 @@
 
     <section id="volunteerPage" class="page hidden">
       <div class="managementHeader"><h2>義工排班</h2><button id="dutyParentRefresh" class="secondary compactBtn">重新整理</button></div>
-      <label>年度 <input id="dutyParentYear" type="number" min="2026" max="2100" step="1" inputmode="numeric"></label>
+      <div class="vd-parent-filter"><label for="dutyParentYear">年度</label><input id="dutyParentYear" type="number" min="2026" max="2100" step="1" inputmode="numeric"></div>
       <div id="dutyParentStats"></div>
       <div id="dutyParentList"></div>
     </section>
@@ -274,6 +274,6 @@
 
 <div id="toast"></div>
 <script src="/static/app.js?v=volunteer-duty-v1"></script>
-<script src="/static/volunteer-parent.js?v=1"></script>
+<script src="/static/volunteer-parent.js?v=2"></script>
 </body>
 </html>
