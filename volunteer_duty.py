@@ -1,4 +1,4 @@
-"""Player-based volunteer scheduling. Explicit migration 002 required."""
+"""Player-based volunteer scheduling. Explicit migrations 002 and 003 required."""
 import io
 import json
 import logging
@@ -20,7 +20,7 @@ TZ = timezone(timedelta(hours=8))
 GROUPS = {"少棒": ("U10", "U12"), "青少棒": ("U13", "U15")}
 LOG = logging.getLogger(__name__)
 LOCK = 39173002
-MARK = "002_volunteer_duty"
+MARK = "003_volunteer_cancel_reason"
 
 def today():
     return datetime.now(TZ).date()
@@ -43,7 +43,7 @@ def audit(cur, actor, action, resource, details):
         json.dumps(details, ensure_ascii=False, default=str)))
 
 def fetch_slots(cur, year):
-    cur.execute("""SELECT s.id,s.duty_date,s.group_name,s.status,s.note,s.version,s.legacy_label,
+    cur.execute("""SELECT s.id,s.duty_date,s.group_name,s.status,s.note,s.version,s.legacy_label,s.cancel_reason,
         a.id assignment_id,a.player_id,a.player_name,a.player_number,a.player_team,
         a.status assignment_status,a.source,a.signup_parent_id,
         p.active player_active, q.start_date pause_start,q.end_date pause_end
@@ -145,6 +145,7 @@ class AssignIn(VersionIn):
 
 class SlotStateIn(VersionIn):
     status:Literal["open","closed","cancelled"]
+    reason:str=Field(default="",max_length=300)
 
 class AttendanceIn(VersionIn):
     status:Literal["scheduled","completed","absent"]
@@ -189,6 +190,9 @@ def register_volunteer_duty(app,db,current_parent,require_admin):
                 if not mine:
                     s.pop("player_id",None)
                 s["pending_legacy"]=bool(s.pop("legacy_label","") and not s["assignment_id"])
+                # Reuse the existing parent UI note field, without changing the stored original note.
+                if s["status"]=="cancelled" and s.get("cancel_reason"):
+                    s["note"]="停練原因："+s["cancel_reason"]+("\n備註："+s["note"] if s.get("note") else "")
                 s["mine"]=mine
                 s["can_cancel"]=bool(mine and s["source"]=="self" and s["assignment_status"]=="scheduled"
                     and s["status"]=="open" and s["duty_date"]>today())
@@ -331,6 +335,9 @@ def register_volunteer_duty(app,db,current_parent,require_admin):
     @app.put("/api/admin/volunteer-duty/{sid}/state")
     def admin_state(sid:int,body:SlotStateIn,authorization:str|None=Header(default=None)):
         actor=require_admin(authorization)
+        reason=body.reason.strip()
+        if body.status=="cancelled" and not reason:
+            raise HTTPException(422,"請填寫停練／取消原因")
         with db() as conn,conn.cursor() as cur:
             lock(cur);s=get_slot(cur,sid,body.version,allow_cancelled=True);a=assignment(cur,sid)
             if body.status=="open" and s.get("legacy_label"):raise HTTPException(409,"請先核對舊表的人員，或儲存未安排以解除保留")
@@ -338,8 +345,10 @@ def register_volunteer_duty(app,db,current_parent,require_admin):
                 if a and a["status"]!="scheduled": raise HTTPException(409,"已有出席紀錄，無法取消日期")
                 if a:cancel_assignment(cur,a)
             if body.status=="open" and s["duty_date"]<today(): raise HTTPException(422,"過去日期不能開放登記")
-            cur.execute("UPDATE volunteer_duty_slots SET status=%s,version=version+1 WHERE id=%s",(body.status,sid))
-            audit(cur,actor["parent_id"],"slot_state",sid,{"old":s["status"],"new":body.status})
+            new_reason=reason if body.status=="cancelled" else ""
+            cur.execute("UPDATE volunteer_duty_slots SET status=%s,cancel_reason=%s,version=version+1 WHERE id=%s",(body.status,new_reason,sid))
+            audit(cur,actor["parent_id"],"slot_state",sid,{"old":s["status"],"new":body.status,
+                "old_cancel_reason":s.get("cancel_reason",""),"cancel_reason":new_reason})
         return {"ok":True}
 
     @app.put("/api/admin/volunteer-duty/{sid}/attendance")
@@ -383,7 +392,7 @@ def register_volunteer_duty(app,db,current_parent,require_admin):
         with db() as conn,conn.cursor() as cur:
             check_ready(cur)
             summary=stats(cur,year,fetch_players(cur))
-            cur.execute("""SELECT s.duty_date,s.group_name,s.status slot_status,s.note,s.legacy_label,
+            cur.execute("""SELECT s.duty_date,s.group_name,s.status slot_status,s.note,s.legacy_label,s.cancel_reason,
               a.player_name,a.player_number,a.player_team,a.status,a.source
               FROM volunteer_duty_slots s LEFT JOIN volunteer_duty_assignments a ON a.slot_id=s.id
               WHERE s.duty_date >= %s AND s.duty_date < %s ORDER BY s.duty_date,s.group_name,a.id""",year_bounds(year))
@@ -393,11 +402,11 @@ def register_volunteer_duty(app,db,current_parent,require_admin):
         for p in summary:ws.append([p.get("number") or "",p["name"],p["team"],p["completed"],p["scheduled"],p["absent"],
             p.get("pause_start"),p.get("pause_end"),p.get("pause_reason") or "","是" if p["active"] else "否"])
         sh=wb.create_sheet("輪值明細")
-        sh.append(["日期","輪值組別","背號","球員","球員組別","狀態","來源","時段狀態","備註","舊表待核對"])
+        sh.append(["日期","輪值組別","背號","球員","球員組別","狀態","來源","時段狀態","備註","舊表待核對","停練／取消原因"])
         statuses={"scheduled":"已排定/待確認","completed":"已完成","absent":"缺席","cancelled":"已取消"}
         for r in history:sh.append([r["duty_date"],r["group_name"],r["player_number"],r["player_name"],r["player_team"],
             statuses.get(r["status"],"未安排"),{"self":"自行登記","auto":"自動排班","manual":"手動安排"}.get(r["source"],""),
-            {"open":"開放","closed":"關閉","cancelled":"取消"}[r["slot_status"]],r["note"],r["legacy_label"]])
+            {"open":"開放","closed":"關閉","cancelled":"取消"}[r["slot_status"]],r["note"],r["legacy_label"],r["cancel_reason"]])
         for sheet in wb:
             for row in sheet:
                 for cell in row:

@@ -25,7 +25,7 @@ function adminDutyRender(){
     const current=s.assignment_id?escapeHtml(adminDutyLabel({number:s.player_number,name:s.player_name,team:s.player_team})):"未安排";
     const warn=s.assignment_id&&(!s.player_active||(s.pause_start&&s.pause_start<=s.duty_date&&s.duty_date<=s.pause_end));
     const editable=s.status!=="cancelled"&&(!s.assignment_id||s.assignment_status==="scheduled");
-    if(s.status==="cancelled")return `<div class="panel vd-slot"><strong>${escapeHtml(s.duty_date)}｜${escapeHtml(s.group_name)}</strong><span class="tag red">停練／取消</span><div class="muted">${escapeHtml(s.note||"")}</div>${s.duty_date>=d.today?`<button class="ghost" type="button" data-vd="state" data-value="open" data-id="${id}">重新開放</button>`:""}</div>`;
+    if(s.status==="cancelled")return `<div class="panel vd-slot"><strong>${escapeHtml(s.duty_date)}｜${escapeHtml(s.group_name)}</strong><span class="tag red">停練／取消</span><div class="muted">${escapeHtml(s.note||"")}</div>${s.cancel_reason?`<div>停練原因：${escapeHtml(s.cancel_reason)}</div>`:""}<div class="vd-actions"><button class="ghost" type="button" data-vd="state" data-value="cancelled" data-id="${id}">修改取消原因</button>${s.duty_date>=d.today?`<button class="ghost" type="button" data-vd="state" data-value="open" data-id="${id}">重新開放</button>`:""}</div></div>`;
     return `<div class="panel vd-slot"><div class="toolbar small"><strong>${escapeHtml(s.duty_date)}｜${escapeHtml(s.group_name)}</strong><span class="tag ${s.status==="open"?"green":"amber"}">${s.status==="open"?"開放登記":"停止登記"}</span></div><div>${current} ${s.assignment_id?`<span class="tag ${s.assignment_status==="completed"?"green":s.assignment_status==="absent"?"red":"amber"}">${adminDutyStatus[s.assignment_status]||""}</span>`:""}${warn?'<span class="tag red">球員已停用或暫停，請調整</span>':""}</div>${s.note?`<div class="muted">${escapeHtml(s.note)}</div>`:""}${s.legacy_label?`<div class="tag amber">舊表待核對：${escapeHtml(s.legacy_label)}</div>`:""}${editable?`<div class="vd-actions"><select id="dutyAssign_${id}" aria-label="輪值球員"><option value="">未安排</option>${options.map(p=>`<option value="${Number(p.id)}" ${p.id===s.player_id?"selected":""}>${escapeHtml(adminDutyLabel(p))}</option>`).join("")}</select><button type="button" data-vd="assign" data-id="${id}">儲存安排</button></div>`:""}<div class="vd-actions">${s.assignment_id&&s.duty_date<=d.today?`<button type="button" data-vd="attendance" data-value="completed" data-id="${id}">確認完成</button><button type="button" class="ghost" data-vd="attendance" data-value="absent" data-id="${id}">缺席</button><button type="button" class="ghost" data-vd="attendance" data-value="scheduled" data-id="${id}">重設待確認</button>`:""}${s.status==="open"||s.duty_date>=d.today?`<button type="button" class="ghost" data-vd="state" data-value="${s.status==="open"?"closed":"open"}" data-id="${id}">${s.status==="open"?"停止登記":"開放登記"}</button>`:""}${editable?`<button type="button" class="ghost vd-danger" data-vd="state" data-value="cancelled" data-id="${id}">取消時段</button>`:""}</div></div>`;
   }).join("")||'<div class="panel muted">尚無輪值日期</div>';
   $("dutyAdminStats").innerHTML=`<div class="tableWrap"><table><thead><tr><th>背號</th><th>球員</th><th>組別</th><th>完成</th><th>已排定</th><th>缺席</th><th>暫停輪值</th><th>操作</th></tr></thead><tbody>${d.stats.filter(p=>!group||adminDutyGroups[group]?.includes(p.team)).map(p=>`<tr><td>${escapeHtml(String(p.number||""))}</td><td>${escapeHtml(p.name)}${p.active?"":'（非現役）'}</td><td>${escapeHtml(p.team)}</td><td>${p.completed}</td><td>${p.scheduled}</td><td>${p.absent}</td><td>${p.pause_start?escapeHtml(p.pause_start+" ～ "+p.pause_end)+(p.pause_reason?`<div class="muted">${escapeHtml(p.pause_reason)}</div>`:""):"—"}</td><td>${p.active?`<button type="button" class="ghost" data-vd="pause" data-id="${Number(p.id)}">設定暫停</button>${p.pause_start?`<button type="button" class="ghost" data-vd="unpause" data-id="${Number(p.id)}">解除</button>`:""}`:""}</td></tr>`).join("")}</tbody></table></div>`;
@@ -105,7 +105,14 @@ $("volunteers").addEventListener("click",e=>{
     dutyAdminMutate("/"+id+"/assignment","PUT",body);
   }else if(action==="state"||action==="attendance"){
     body.status=btn.dataset.value;
-    if(!confirm(`確定更新 ${s.duty_date} ${s.group_name} 的${action==="state"?"時段":"出席"}狀態？`))return;
+    if(action==="state"&&body.status==="cancelled"){
+      const value=prompt(`${s.duty_date} ${s.group_name}\n請輸入停練／取消原因（家長端可見）：`,s.cancel_reason||"");
+      if(value===null)return;
+      body.reason=value.trim();
+      if(!body.reason)return toast("請填寫停練／取消原因");
+      if(body.reason.length>300)return toast("原因不可超過 300 字");
+      if(s.status!=="cancelled"&&!confirm("確定取消此時段？已安排的義工也會取消。"))return;
+    }else if(!confirm(`確定更新 ${s.duty_date} ${s.group_name} 的${action==="state"?"時段":"出席"}狀態？`))return;
     dutyAdminMutate("/"+id+"/"+action,"PUT",body);
   }
 });

@@ -26,6 +26,9 @@ def main():
     with psycopg.connect(url) as conn:
         conn.execute((Path(__file__).resolve().parents[1]/'migrations'/'002_volunteer_duty.sql').read_text(encoding='utf-8'))
     print('Applied 002_volunteer_duty')
+    with psycopg.connect(url) as conn:
+        conn.execute((Path(__file__).resolve().parents[1]/'migrations'/'003_volunteer_cancel_reason.sql').read_text(encoding='utf-8'))
+    print('Applied 003_volunteer_cancel_reason')
 
 
 if __name__ == '__main__':

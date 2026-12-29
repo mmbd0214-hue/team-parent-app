@@ -100,6 +100,42 @@ class DutyTests(unittest.TestCase):
         self.assertIn((date(2027,1,16),"青少棒","cancelled","U15期末考前一週停練",""),[a for _,a in entries])
         self.assertIn((date(2027,1,1),"青少棒","closed","","展翔爸"),[a for _,a in entries])
         self.assertIn((date(2027,1,30),"少棒","open","",""),[a for _,a in entries])
+    def test_cancel_reason_required(self):
+        for reason in ("", "   "):
+            db=Fake([])
+            r=make_client(db).put("/api/admin/volunteer-duty/1/state",headers={"Authorization":"Bearer admin"},json={"version":2,"status":"cancelled","reason":reason})
+            self.assertEqual(r.status_code,422)
+            self.assertFalse(db.calls)
+    def test_cancel_reason_saved_with_assignment_cancel_and_audit(self):
+        db=Fake(ready(("FROM volunteer_duty_slots",slot(note="原備註")),("FROM volunteer_duty_assignments",{"id":10,"status":"scheduled"}),
+            ("UPDATE volunteer_duty_assignments",None),("UPDATE volunteer_duty_slots",None),("INSERT INTO audit_logs",None)))
+        r=make_client(db).put("/api/admin/volunteer-duty/1/state",headers={"Authorization":"Bearer admin"},json={"version":2,"status":"cancelled","reason":"  下雨  "})
+        self.assertEqual(r.status_code,200,r.text);self.assertFalse(db.operations)
+        write=next((sql,args) for sql,args in db.calls if "UPDATE volunteer_duty_slots" in sql)
+        self.assertEqual(write[1],("cancelled","下雨",1))
+        self.assertNotIn("note=",write[0])
+        self.assertIn("下雨",db.calls[-1][1][-1])
+    def test_cancel_reason_edit_and_reopen(self):
+        for status,reason in [("cancelled","場地維護"),("open","")]:
+            db=Fake(ready(("FROM volunteer_duty_slots",slot(status="cancelled",cancel_reason="下雨")),("FROM volunteer_duty_assignments",None),
+                ("UPDATE volunteer_duty_slots",None),("INSERT INTO audit_logs",None)))
+            with patch.object(v,"today",return_value=D-timedelta(days=1)):
+                r=make_client(db).put("/api/admin/volunteer-duty/1/state",headers={"Authorization":"Bearer admin"},json={"version":2,"status":status,"reason":reason})
+            self.assertEqual(r.status_code,200,r.text);self.assertFalse(db.operations)
+            self.assertEqual(db.calls[-2][1],(status,reason,1))
+            self.assertIn("下雨",db.calls[-1][1][-1])
+    def test_cancel_reason_preserves_completed_guard(self):
+        db=Fake(ready(("FROM volunteer_duty_slots",slot()),("FROM volunteer_duty_assignments",{"id":10,"status":"completed"})))
+        r=make_client(db).put("/api/admin/volunteer-duty/1/state",headers={"Authorization":"Bearer admin"},json={"version":2,"status":"cancelled","reason":"下雨"})
+        self.assertEqual(r.status_code,409);self.assertFalse(db.operations)
+    def test_parent_receives_cancel_reason(self):
+        s=slot(status="cancelled",note="原備註",cancel_reason="下雨",player_id=None,assignment_id=None,source=None,assignment_status=None)
+        db=Fake([("schema_migrations",{"ok":1}),("FROM players p",[]),("FROM volunteer_duty_assignments",[]),("FROM volunteer_duty_slots",[s])])
+        with patch.object(v,"today",return_value=D-timedelta(days=1)):
+            r=make_client(db).get("/api/volunteer-duty?year=2027",headers={"Authorization":"Bearer parent"})
+        self.assertEqual(r.status_code,200,r.text)
+        self.assertEqual(r.json()["slots"][0]["note"],"停練原因：下雨\n備註：原備註")
+        self.assertFalse(db.operations)
     def test_retry_key_stable_and_distinct(self):
         self.assertEqual(v.retry_key(1,3,D),v.retry_key(1,3,D))
         self.assertNotEqual(v.retry_key(1,3,D),v.retry_key(1,1,D))
