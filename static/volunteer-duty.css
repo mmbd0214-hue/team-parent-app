@@ -1,0 +1,16 @@
+.vd-toolbar,.vd-actions,.vd-counts{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.vd-toolbar label,.vd-actions select{min-width:120px;flex:1;margin:0}
+.vd-toolbar input,.vd-toolbar select{margin:4px 0}
+.vd-counts{justify-content:space-between;gap:12px;margin:10px 0}
+.vd-counts span{min-width:65px;white-space:nowrap;font-size:13px}
+.vd-counts b{font-size:18px}
+.vd-slot,.vd-stat{margin-bottom:12px}
+.vd-slot .vd-actions{margin-top:10px}
+.vd-slot select{width:auto;max-width:100%}
+.vd-slot .top{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.vd-state{font-size:12px;font-weight:600;white-space:nowrap}
+.vd-danger{color:#b91c1c!important}
+#dutyAdminSlots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));gap:10px}
+#dutyAdminSlots .panel{margin:0}
+#dutyPauseDialog{width:min(94vw,560px);max-height:85vh;overflow:auto}
+@media(max-width:600px){.vd-actions button{flex:1 1 auto}.vd-toolbar label{flex:1 1 100%}.vd-counts{gap:7px}}

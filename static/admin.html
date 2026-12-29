@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>球隊管理後台</title><link rel="stylesheet" href="/static/admin.css?v=20261014-blue1">
+<link rel="stylesheet" href="/static/volunteer-duty.css?v=1">
 </head>
 <body>
 <div id="loginBox" class="loginWrap"><div class="loginCard"><div class="logo"><img src="/static/images/team-logo.webp" alt="青山社區棒球隊 Logo"></div><h1>球隊管理後台</h1><p>管理球員、家長、活動、通知與繳費</p><input id="adminPassword" type="password" placeholder="管理員密碼"><button id="loginBtn">登入</button><div id="loginError" class="error"></div></div></div>
@@ -221,18 +222,25 @@
 </section>
 
 <section id="volunteers" class="page hidden">
-  <div class="toolbar">
-    <div>
-      <h2>義工排班</h2>
-      <p class="muted">義工排班資料沿用原本 Google 雲端義工出席表。</p>
-    </div>
-  </div>
-
+  <div class="toolbar"><h2>義工排班</h2><div class="rowActions"><button id="dutyAdminRefresh" type="button" class="ghost">重新整理</button><button id="dutyAdminExport" type="button" class="ghost">匯出 Excel</button></div></div>
+  <div class="vd-toolbar"><label>年度<input id="dutyAdminYear" type="number" min="2026" max="2100" step="1"></label>
+    <label>檢視組別<select id="dutyAdminGroup"><option value="">全部</option><option>少棒</option><option>青少棒</option></select></label></div>
+  <div id="dutyAdminError" class="muted" role="status"></div>
+  <div id="dutyAdminSummary" class="panel"></div>
   <div class="panel">
-    <h3>Google 義工排班系統</h3>
-    <p>查看、填寫或管理既有的義工排班資料。</p>
-    <button id="adminOpenVolunteerWebApp">開啟 Google 義工排班</button>
+    <h3>建立輪值日期</h3>
+    <form id="dutyAdminCreate">
+      <div class="vd-toolbar"><label>開始日期<input type="date" id="dutyAdminStart" required></label><label>結束日期（每隔七天）<input type="date" id="dutyAdminEnd" required></label></div>
+      <div class="messageChecks"><label class="check"><input type="checkbox" name="dutyGroups" value="少棒" checked>少棒</label><label class="check"><input type="checkbox" name="dutyGroups" value="青少棒" checked>青少棒</label></div>
+      <label>備註<input id="dutyAdminNote" maxlength="300"></label>
+      <div class="vd-actions"><button type="submit">新增日期</button><button id="dutyAdminImportJanuary" type="button" class="ghost">匯入 2027 年 1 月舊表</button></div>
+    </form>
   </div>
+  <div class="toolbar"><h3>輪值安排</h3><button id="dutyAdminAuto" type="button">自動排班（本年度）</button></div>
+  <p class="muted">自動排班填補今日起全部空缺，不覆蓋既有安排。家長自行登記期間可取消；正式排班請停止登記。</p>
+  <div id="dutyAdminSlots"></div><div id="dutyAdminCancelled" class="muted"></div>
+  <h3>年度球員服務統計</h3><div id="dutyAdminStats"></div>
+  <h3>LINE 提醒紀錄</h3><div id="dutyReminderState" class="muted"></div><div id="dutyReminderLogs"></div>
 </section>
 </main>
 </div>
@@ -385,5 +393,13 @@
     <p class="muted">※ 修改只會更新 App 公告，不會修改或收回已發出的 LINE 訊息。</p>
   </div>
 </div>
-<script src="/static/admin.js?v=payment-group-delete-v1"></script>
+<dialog id="dutyPauseDialog"><form id="dutyPauseForm">
+  <h2>暫停輪值</h2><p id="dutyPauseName"></p><input id="dutyPauseId" type="hidden">
+  <label>開始日期<input type="date" id="dutyPauseStart" required></label>
+  <label>結束日期<input type="date" id="dutyPauseEnd" required></label>
+  <label>原因（僅管理員可見）<input id="dutyPauseReason" maxlength="300"></label>
+  <div class="actions"><button id="dutyPauseClose" type="button" class="ghost">取消</button><button type="submit">儲存</button></div>
+</form></dialog>
+<script src="/static/admin.js?v=volunteer-duty-v1"></script>
+<script src="/static/volunteer-admin.js?v=1"></script>
 </body></html>

@@ -1,0 +1,30 @@
+name: Volunteer duty LINE reminders
+on:
+  schedule:
+    # 09:17–22:17 Taiwan time; hourly retries also cover delayed cold starts.
+    - cron: '17 1-14 * * *'
+  workflow_dispatch:
+
+permissions: {}
+concurrency:
+  group: volunteer-duty-reminders
+  cancel-in-progress: false
+
+jobs:
+  remind:
+    if: vars.VOLUNTEER_CRON_ENABLED == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    env:
+      CRON_SECRET: ${{ secrets.VOLUNTEER_CRON_SECRET }}
+    steps:
+      - name: Trigger volunteer reminders
+        shell: bash
+        run: |
+          if [[ -z "$CRON_SECRET" ]]; then
+            echo "Missing VOLUNTEER_CRON_SECRET"
+            exit 1
+          fi
+          curl --fail --silent --show-error --max-time 150 --retry 1 --retry-delay 5 \
+            -X POST -H "Authorization: Bearer $CRON_SECRET" \
+            'https://team-parent-app.onrender.com/api/internal/volunteer-duty/reminders'

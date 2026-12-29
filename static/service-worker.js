@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "qingshan-team-app-14";
+const CACHE_NAME = "qingshan-team-app-15";
 const APP_SHELL = [
   "/",
   "/static/style.css",

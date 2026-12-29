@@ -39,6 +39,7 @@
     }
   </style>
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<link rel="stylesheet" href="/static/volunteer-duty.css?v=1">
 </head>
 <body>
 <div id="loading" class="screen center">
@@ -96,23 +97,10 @@
     </section>
 
     <section id="volunteerPage" class="page hidden">
-      <h2>義工排班</h2>
-
-      <div class="card googleVolunteerCard">
-        <div class="googleVolunteerIcon">🙋</div>
-        <h3>義工出席登記</h3>
-        <p>
-          義工排班沿用原本的 Google 雲端義工系統，
-          請點下方按鈕查看尚未到期的日期並完成填寫。
-        </p>
-        <p class="muted">
-          填寫內容會直接寫入原本的 Google 義工出席表。
-        </p>
-
-        <button id="openVolunteerWebApp" class="primary">
-          開啟義工排班
-        </button>
-      </div>
+      <div class="managementHeader"><h2>義工排班</h2><button id="dutyParentRefresh" class="secondary compactBtn">重新整理</button></div>
+      <label>年度 <input id="dutyParentYear" type="number" min="2026" max="2100" step="1" inputmode="numeric"></label>
+      <div id="dutyParentStats"></div>
+      <div id="dutyParentList"></div>
     </section>
 
     
@@ -285,6 +273,7 @@
 </dialog>
 
 <div id="toast"></div>
-<script src="/static/app.js?v=attendance-game-sort-20261224"></script>
+<script src="/static/app.js?v=volunteer-duty-v1"></script>
+<script src="/static/volunteer-parent.js?v=1"></script>
 </body>
 </html>

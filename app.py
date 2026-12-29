@@ -1152,6 +1152,10 @@ def admin_backup(authorization: str | None = Header(default=None)):
         "announcements",
         "volunteer_slots",
         "volunteer_signups",
+        "volunteer_duty_slots",
+        "volunteer_duty_assignments",
+        "volunteer_duty_pauses",
+        "volunteer_duty_reminders",
         "notification_logs",
         "message_logs",
         "inbound_messages",
@@ -2994,3 +2998,6 @@ def notification_log(event_id: int, authorization: str | None = Header(default=N
 
 
 register_mobile_api(app, db, current_parent, fetch_event_matches, normalize_time_value)
+
+from volunteer_duty import register_volunteer_duty
+register_volunteer_duty(app, db, current_parent, require_admin)

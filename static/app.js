@@ -914,7 +914,7 @@ document.querySelectorAll("nav button").forEach(btn=>btn.onclick=async()=>{
   }
 
   if(btn.dataset.page==="volunteerPage"){
-    // Google 義工頁不需要額外 API 載入
+    await loadVolunteerDutyParent();
   }
 
   if(btn.dataset.page==="managementPage"){
