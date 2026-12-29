@@ -36,10 +36,38 @@ function dutyParentCell(s,d){
   }else if(s.mine&&s.assignment_status==="scheduled"&&s.status!=="cancelled"){
     actions='<small class="vd-roster-note">換班請聯絡管理員</small>';
   }
-  return `<td class="vd-roster-cell vd-cell-${state}${s.mine?' vd-cell-mine':''}">${name}<span class="vd-roster-badge vd-badge-${state}">${label}</span>${s.mine?'<span class="vd-my-marker">我的輪值</span>':''}${s.note?`<div class="vd-roster-note">${escapeHtml(s.note)}</div>`:""}${actions}</td>`;
+  return `<td id="dutyParentSlot_${sid}" tabindex="-1" class="vd-roster-cell vd-cell-${state}${s.mine?' vd-cell-mine':''}">${name}<span class="vd-roster-badge vd-badge-${state}">${label}</span>${s.mine?'<span class="vd-my-marker">我的輪值</span>':''}${s.note?`<div class="vd-roster-note">${escapeHtml(s.note)}</div>`:""}${actions}</td>`;
+}
+function dutyNextSlots(d){
+  const scheduled=d.slots.filter(s=>s.mine&&s.assignment_id&&s.assignment_status==="scheduled"&&s.status!=="cancelled"&&s.duty_date>=d.today)
+    .sort((a,b)=>a.duty_date.localeCompare(b.duty_date)||a.group_name.localeCompare(b.group_name)||Number(a.id)-Number(b.id));
+  // If siblings are scheduled on the same earliest date, show both.
+  return scheduled.length?scheduled.filter(s=>s.duty_date===scheduled[0].duty_date):[];
+}
+function renderDutyNext(d){
+  const area=$("dutyParentNext"),next=dutyNextSlots(d);
+  if(!next.length){
+    area.innerHTML=d.stats.length?'<div class="card vd-next-empty">此年度尚無即將到來的輪值</div>':"";
+    return;
+  }
+  area.innerHTML=`<div class="card vd-next-card"><div class="vd-next-title">我的下一次輪值</div>${next.map(s=>{
+    const weekday="日一二三四五六"[new Date(s.duty_date+"T00:00:00Z").getUTCDay()];
+    const day=escapeHtml(s.duty_date.replace(/-/g,"/"));
+    const label=escapeHtml(dutyPlayerLabel({number:s.player_number,name:s.player_name,team:s.player_team}));
+    return `<button type="button" class="vd-next-link" data-duty-next="${Number(s.id)}"><span class="vd-next-info"><strong>${day}（${weekday}）｜${escapeHtml(s.group_name)}</strong><small>${label}${s.duty_date===d.today?" · 今天":""}</small></span><span class="vd-next-arrow" aria-hidden="true"></span></button>`;
+  }).join("")}</div>`;
+}
+function jumpToDutySlot(id){
+  const cell=$("dutyParentSlot_"+id);
+  if(!cell)return;
+  const month=cell.closest("details.vd-roster-month");
+  if(month)month.open=true;
+  cell.focus({preventScroll:true});
+  cell.scrollIntoView({block:"center",behavior:"smooth"});
 }
 function renderDutyParent(d){
   $("dutyParentStats").innerHTML=d.stats.map(p=>`<div class="card vd-parent-stat"><strong>${escapeHtml(dutyPlayerLabel(p))}</strong><div class="vd-parent-counts"><span><b>${p.completed}</b>已完成</span><span><b>${p.scheduled}</b>已排定</span><span><b>${p.absent}</b>缺席</span></div>${p.pause_start?`<div class="vd-pause-notice">暫停輪值　${escapeHtml(p.pause_start)} ～ ${escapeHtml(p.pause_end)}</div>`:""}</div>`).join("")||'<div class="card">沒有已綁定的球員</div>';
+  renderDutyNext(d);
   const months=new Map();
   for(const s of [...d.slots].sort((a,b)=>a.duty_date.localeCompare(b.duty_date))){
     const month=s.duty_date.slice(0,7);
@@ -62,6 +90,7 @@ async function loadVolunteerDutyParent(){
   const seq=++parentDutyLoad, year=$("dutyParentYear").value;
   parentDutyData=null;
   $("dutyParentStats").textContent="";
+  $("dutyParentNext").textContent="";
   const area=$("dutyParentList");
   if(parentDutyRenderedKey){
     parentDutyMonthStates.set(parentDutyRenderedKey,new Set([...area.querySelectorAll("details.vd-roster-month[open]")].map(el=>el.dataset.month)));
@@ -78,6 +107,10 @@ async function loadVolunteerDutyParent(){
 $("dutyParentYear").value=String(dutyYearDefault());
 $("dutyParentYear").onchange=loadVolunteerDutyParent;
 $("dutyParentRefresh").onclick=loadVolunteerDutyParent;
+$("dutyParentNext").addEventListener("click",e=>{
+  const button=e.target.closest("button[data-duty-next]");
+  if(button)jumpToDutySlot(button.dataset.dutyNext);
+});
 $("dutyParentList").addEventListener("click",async e=>{
   const btn=e.target.closest("button[data-vd-parent]");
   if(!btn||parentDutyBusy||!parentDutyData)return;

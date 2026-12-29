@@ -64,3 +64,15 @@
 #volunteerPage .vd-month-current{font-size:11px;font-weight:700;padding:3px 7px;border-radius:6px;background:#e2efff;color:#19538e}
 #volunteerPage .vd-month-chevron{display:block;flex:none;width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin-left:auto;margin-right:4px;margin-top:-4px}
 #volunteerPage details.vd-roster-month[open] .vd-month-chevron{transform:rotate(225deg);margin-top:4px}
+
+/* Next scheduled duty, shown directly below the selected year's statistics. */
+#volunteerPage .vd-next-card{border:1px solid #a9caee;border-left:4px solid #19538e;background:#eaf4ff;padding:13px 12px;border-radius:14px;margin-bottom:14px}
+#volunteerPage .vd-next-title{font-size:13px;font-weight:750;color:#19538e;margin-bottom:5px}
+#volunteerPage .vd-next-link{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;text-align:left;background:transparent;border:0;padding:5px 2px;color:#163e68;font:inherit;cursor:pointer}
+#volunteerPage .vd-next-link+.vd-next-link{border-top:1px solid #c8dff5;margin-top:5px;padding-top:9px}
+#volunteerPage .vd-next-info{min-width:0;flex:1}
+#volunteerPage .vd-next-info strong{display:block;font-size:17px;font-weight:750;line-height:1.4;overflow-wrap:anywhere}
+#volunteerPage .vd-next-info small{display:block;color:#365a7e;font-size:12px;line-height:1.4;margin-top:3px}
+#volunteerPage .vd-next-arrow{flex:none;width:9px;height:9px;border-right:2px solid currentColor;border-top:2px solid currentColor;transform:rotate(45deg);margin-right:5px}
+#volunteerPage .vd-next-link:focus-visible,#volunteerPage .vd-roster-cell:focus-visible{outline:2px solid #19538e;outline-offset:-2px}
+#volunteerPage .vd-next-empty{border:1px solid #dce7f3;border-radius:12px;padding:10px 13px;font-size:13px;color:#526c85;margin-bottom:14px}
