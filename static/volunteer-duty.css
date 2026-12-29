@@ -54,3 +54,13 @@
 #volunteerPage .vd-roster-cell select{width:100%;min-width:0;font-size:13px;padding:6px 3px;border:1px solid #c9d9ea;border-radius:7px;background:#fff;margin-top:7px;color:var(--text)}
 #volunteerPage .vd-roster-cell select[hidden]{display:none}
 @media(max-width:350px){#volunteerPage .vd-roster-cell{padding:8px 3px}#volunteerPage .vd-roster-name{font-size:14px}#volunteerPage .vd-roster-date strong{font-size:14px}}
+
+/* Native details/summary: accessible monthly foldouts; parent page only. */
+#volunteerPage details.vd-roster-month>summary.vd-month-summary{display:flex;align-items:center;gap:9px;min-height:48px;padding:12px 14px;list-style:none;cursor:pointer;background:#fff;color:#19538e;font-size:16px;font-weight:700;line-height:1.35}
+#volunteerPage .vd-month-summary::-webkit-details-marker{display:none}
+#volunteerPage .vd-month-summary::marker{content:""}
+#volunteerPage .vd-month-summary:focus-visible{outline:2px solid #3a83cd;outline-offset:-4px}
+#volunteerPage details.vd-roster-month[open]>summary.vd-month-summary{background:#19538e;color:#fff}
+#volunteerPage .vd-month-current{font-size:11px;font-weight:700;padding:3px 7px;border-radius:6px;background:#e2efff;color:#19538e}
+#volunteerPage .vd-month-chevron{display:block;flex:none;width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin-left:auto;margin-right:4px;margin-top:-4px}
+#volunteerPage details.vd-roster-month[open] .vd-month-chevron{transform:rotate(225deg);margin-top:4px}

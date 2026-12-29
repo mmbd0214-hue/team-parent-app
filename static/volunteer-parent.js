@@ -2,6 +2,13 @@
 const dutyStatusText={scheduled:"已排定／待確認",completed:"已完成",absent:"缺席",cancelled:"已取消"};
 const dutyGroupTeams={"少棒":["U10","U12"],"青少棒":["U13","U15"]};
 let parentDutyData=null, parentDutyBusy=false, parentDutyLoad=0;
+const parentDutyMonthStates=new Map();
+let parentDutyRenderedKey=null;
+function dutyDefaultOpenMonth(months,today){
+  const current=today.slice(0,7);
+  const keys=[...months].sort();
+  return keys.includes(current)?current:keys.find(m=>m>current)||keys[keys.length-1];
+}
 function dutyYearDefault(){
   const parts=Object.fromEntries(new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Taipei",year:"numeric",month:"numeric",day:"numeric"}).formatToParts(new Date()).map(p=>[p.type,p.value]));
   return Number(parts.year)+(Number(parts.month)===12&&Number(parts.day)>=27?1:0);
@@ -41,16 +48,25 @@ function renderDutyParent(d){
     if(!dates.has(s.duty_date))dates.set(s.duty_date,new Map());
     dates.get(s.duty_date).set(s.group_name,s);
   }
-  $("dutyParentList").innerHTML=[...months].map(([month,dates])=>`<section class="card vd-roster-month"><h3>${Number(month.slice(5))} 月輪值表</h3><table class="vd-roster-table"><colgroup><col class="vd-date-col"><col><col></colgroup><thead><tr><th scope="col">日期</th><th scope="col">少棒</th><th scope="col">青少棒</th></tr></thead><tbody>${[...dates].map(([day,groups])=>{
+  const current=d.today.slice(0,7);
+  const viewKey=$("dutyParentYear").value+"|"+current;
+  const remembered=parentDutyMonthStates.get(viewKey);
+  const defaultMonth=dutyDefaultOpenMonth(months.keys(),d.today);
+  parentDutyRenderedKey=months.size?viewKey:null;
+  $("dutyParentList").innerHTML=[...months].map(([month,dates])=>`<details class="card vd-roster-month" data-month="${escapeHtml(month)}"${(remembered?remembered.has(month):month===defaultMonth)?" open":""}><summary class="vd-month-summary"><span>${Number(month.slice(5))} 月輪值表</span>${month===current?'<span class="vd-month-current">本月</span>':""}<span class="vd-month-chevron" aria-hidden="true"></span></summary><table class="vd-roster-table"><colgroup><col class="vd-date-col"><col><col></colgroup><thead><tr><th scope="col">日期</th><th scope="col">少棒</th><th scope="col">青少棒</th></tr></thead><tbody>${[...dates].map(([day,groups])=>{
     const weekday="日一二三四五六"[new Date(day+"T00:00:00Z").getUTCDay()];
     return `<tr><th scope="row" class="vd-roster-date"><strong>${Number(day.slice(5,7))}/${Number(day.slice(8,10))}</strong><small>週${weekday}</small></th>${dutyParentCell(groups.get("少棒"),d)}${dutyParentCell(groups.get("青少棒"),d)}</tr>`;
-  }).join("")}</tbody></table></section>`).join("")||'<div class="card muted">此年度尚無可查看的輪值時段</div>';
+  }).join("")}</tbody></table></details>`).join("")||'<div class="card muted">此年度尚無可查看的輪值時段</div>';
 }
 async function loadVolunteerDutyParent(){
   const seq=++parentDutyLoad, year=$("dutyParentYear").value;
   parentDutyData=null;
   $("dutyParentStats").textContent="";
   const area=$("dutyParentList");
+  if(parentDutyRenderedKey){
+    parentDutyMonthStates.set(parentDutyRenderedKey,new Set([...area.querySelectorAll("details.vd-roster-month[open]")].map(el=>el.dataset.month)));
+    parentDutyRenderedKey=null;
+  }
   area.textContent="載入中…";
   try{
     const d=await api("/api/volunteer-duty?year="+encodeURIComponent(year));
