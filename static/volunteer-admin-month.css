@@ -1,0 +1,31 @@
+/* Admin-only monthly roster grouping. Parent roster styles remain untouched. */
+#volunteers #dutyAdminSlots{display:block;min-width:0}
+#volunteers .vda-month{margin:12px 0;border:1px solid #d2e0ee;border-radius:14px;overflow:hidden;background:#fff}
+#volunteers .vda-month-summary{display:flex;align-items:center;gap:10px;min-height:48px;padding:12px 15px;list-style:none;cursor:pointer;color:#19538e;background:#fff;font-size:16px}
+#volunteers .vda-month-summary::-webkit-details-marker{display:none}
+#volunteers .vda-month-summary::marker{content:""}
+#volunteers .vda-month[open]>.vda-month-summary{color:#fff;background:#19538e}
+#volunteers .vda-current{font-size:12px;font-weight:700;border-radius:6px;padding:3px 7px;background:#e4effc;color:#19538e}
+#volunteers .vda-date-count{margin-left:auto;font-size:12px;opacity:.9;white-space:nowrap}
+#volunteers .vda-chevron{flex:none;width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:0 4px 4px 0}
+#volunteers .vda-month[open] .vda-chevron{transform:rotate(225deg);margin:4px 4px 0 0}
+#volunteers .vda-month-summary:focus-visible{outline:2px solid #60a5fa;outline-offset:-3px}
+#volunteers .vda-month-days{display:grid;gap:12px;padding:12px;background:#f4f8fc}
+#volunteers .vda-day{min-width:0;border:1px solid #dbe5ef;border-radius:12px;background:#fff;overflow:hidden}
+#volunteers .vda-day-title{margin:0;padding:9px 13px;background:#e8f0fa;color:#254c73;font-size:15px;font-weight:750}
+#volunteers .vda-day-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:10px;padding:10px;align-items:stretch}
+#volunteers #dutyAdminSlots .vda-group{display:flex;flex-direction:column;min-width:0;margin:0;padding:12px;border:1px solid #dce5ef;border-radius:11px;gap:6px;overflow-wrap:anywhere}
+#volunteers .vda-group-head{display:flex;justify-content:space-between;align-items:flex-start;gap:6px;flex-wrap:wrap}
+#volunteers .vda-group-head>strong{font-size:15px;color:#19538e}
+#volunteers .vda-assignee{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px;font-size:15px}
+#volunteers #dutyAdminSlots .vda-group-cancelled{background:#f7f8fa}
+#volunteers #dutyAdminSlots .vda-group-empty{background:#fafbfd;border-style:dashed}
+#volunteers .vda-group .vd-actions{margin-top:3px;gap:6px;align-items:stretch}
+#volunteers .vda-group .vd-actions select{flex:1 1 150px;width:100%;min-width:0;max-width:100%;padding:8px;border:1px solid #cdd9e5;border-radius:8px;color:var(--text);background:#fff}
+#volunteers .vda-group .vd-actions button{min-height:38px;padding:7px 10px;font-size:13px;border-radius:8px;white-space:normal}
+@media(max-width:600px){
+ #volunteers .vda-month-days{padding:7px;gap:8px}
+ #volunteers .vda-day-groups{padding:7px;gap:8px;grid-template-columns:1fr}
+ #volunteers .vda-month-summary{padding:10px 12px;gap:7px}
+ #volunteers .vda-group .vd-actions button{flex:1 1 auto}
+}
