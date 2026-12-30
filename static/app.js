@@ -583,7 +583,7 @@ function paymentCard(p){
     ? ""
     : `<button type="button" class="secondaryBtn" onclick="openPaymentTransfer(${p.id})">${p.status==="pending"?"修改繳費資料":"回報繳費"}</button>`;
   const note=p.note?.trim()
-    ? `<div class="paymentNote"><strong>備註：</strong>${escapeHtml(p.note)}</div>`
+    ? `<div class="paymentNote">${escapeHtml(p.note)}</div>`
     : "";
   return `<div class="card payment"><div><strong>${escapeHtml(p.title)}</strong><div class="meta">${p.due_date?"繳費截止日：":""}${escapeHtml(p.due_date||"")}</div>${note}${transferInfo}${action?`<div style="margin-top:10px">${action}</div>`:""}</div><div><strong>${money(p.amount)}</strong><div><span class="status ${p.status}">${paymentStatusText(p)}</span></div></div></div>`;
 }
